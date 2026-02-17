@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,67 +6,175 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional
 import uuid
 from datetime import datetime, timezone
-
+from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+class DebugRequest(BaseModel):
+    code: str
+    language: str
+    session_id: Optional[str] = None
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
+class DebugResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    id: str
+    session_id: str
+    code: str
+    language: str
+    explanation: str
+    errors: str
+    how_to_fix: str
+    fixed_code: str
+    timestamp: datetime
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+class DebugSession(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    id: str
+    session_id: str
+    language: str
+    code_snippet: str
+    timestamp: datetime
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.post("/debug", response_model=DebugResponse)
+async def debug_code(request: DebugRequest):
+    try:
+        session_id = request.session_id or str(uuid.uuid4())
+        
+        system_message = """You are an expert code debugger. When given code, you must analyze it and respond in this EXACT format:
 
-# Include the router in the main app
+## EXPLANATION
+[Explain what the code does in simple, basic English]
+
+## ERRORS
+[List all errors, bugs, or issues found in the code. If no errors, write "No errors found."]
+
+## HOW TO FIX
+[Provide step-by-step instructions in simple English on how to fix the errors]
+
+## FIXED CODE
+```
+[Provide the complete corrected code here]
+```
+
+Always use simple and basic English. Be clear and concise."""
+        
+        chat = LlmChat(
+            api_key=os.environ.get('EMERGENT_LLM_KEY'),
+            session_id=session_id,
+            system_message=system_message
+        ).with_model("openai", "gpt-5.2")
+        
+        user_message = UserMessage(
+            text=f"Debug this {request.language} code:\n\n{request.code}"
+        )
+        
+        response_text = await chat.send_message(user_message)
+        
+        explanation = ""
+        errors = ""
+        how_to_fix = ""
+        fixed_code = ""
+        
+        sections = response_text.split("##")
+        for section in sections:
+            section = section.strip()
+            if section.upper().startswith("EXPLANATION"):
+                explanation = section.replace("EXPLANATION", "", 1).strip()
+            elif section.upper().startswith("ERRORS"):
+                errors = section.replace("ERRORS", "", 1).strip()
+            elif section.upper().startswith("HOW TO FIX"):
+                how_to_fix = section.replace("HOW TO FIX", "", 1).strip()
+            elif section.upper().startswith("FIXED CODE"):
+                fixed_code = section.replace("FIXED CODE", "", 1).strip()
+                if fixed_code.startswith("```"):
+                    fixed_code = fixed_code.split("```", 2)[1]
+                    if "\n" in fixed_code:
+                        lines = fixed_code.split("\n")
+                        if lines[0].strip() in ["python", "javascript", "java", "cpp", "c", "csharp", "ruby", "go", "php", "typescript"]:
+                            fixed_code = "\n".join(lines[1:])
+                fixed_code = fixed_code.strip()
+        
+        debug_id = str(uuid.uuid4())
+        timestamp = datetime.now(timezone.utc)
+        
+        debug_result = DebugResponse(
+            id=debug_id,
+            session_id=session_id,
+            code=request.code,
+            language=request.language,
+            explanation=explanation,
+            errors=errors,
+            how_to_fix=how_to_fix,
+            fixed_code=fixed_code,
+            timestamp=timestamp
+        )
+        
+        doc = debug_result.model_dump()
+        doc['timestamp'] = doc['timestamp'].isoformat()
+        await db.debug_history.insert_one(doc)
+        
+        return debug_result
+    
+    except Exception as e:
+        logging.error(f"Error debugging code: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error debugging code: {str(e)}")
+
+@api_router.get("/history", response_model=List[DebugSession])
+async def get_history():
+    try:
+        history = await db.debug_history.find({}, {"_id": 0}).sort("timestamp", -1).limit(50).to_list(50)
+        
+        sessions = []
+        for item in history:
+            if isinstance(item['timestamp'], str):
+                item['timestamp'] = datetime.fromisoformat(item['timestamp'])
+            
+            sessions.append(DebugSession(
+                id=item['id'],
+                session_id=item['session_id'],
+                language=item['language'],
+                code_snippet=item['code'][:100] + "..." if len(item['code']) > 100 else item['code'],
+                timestamp=item['timestamp']
+            ))
+        
+        return sessions
+    
+    except Exception as e:
+        logging.error(f"Error fetching history: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error fetching history: {str(e)}")
+
+@api_router.get("/history/{debug_id}", response_model=DebugResponse)
+async def get_debug_detail(debug_id: str):
+    try:
+        result = await db.debug_history.find_one({"id": debug_id}, {"_id": 0})
+        
+        if not result:
+            raise HTTPException(status_code=404, detail="Debug session not found")
+        
+        if isinstance(result['timestamp'], str):
+            result['timestamp'] = datetime.fromisoformat(result['timestamp'])
+        
+        return DebugResponse(**result)
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error fetching debug detail: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error fetching debug detail: {str(e)}")
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,7 +185,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
