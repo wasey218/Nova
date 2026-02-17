@@ -76,10 +76,12 @@ const ChatInterface = () => {
     setCode("");
 
     try {
+      console.log("Making API call to:", `${API}/debug`);
       const response = await axios.post(`${API}/debug`, {
         code,
         language,
       });
+      console.log("API response received:", response.data);
 
       const aiMessage = {
         type: "ai",
