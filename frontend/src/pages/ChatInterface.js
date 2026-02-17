@@ -338,6 +338,7 @@ const ChatInterface = () => {
                     onChange={(e) => setCode(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && e.ctrlKey) {
+                        e.preventDefault();
                         handleDebug();
                       }
                     }}
@@ -345,8 +346,17 @@ const ChatInterface = () => {
                   <button
                     className="send-btn"
                     data-testid="send-btn"
-                    onClick={handleDebug}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleDebug();
+                    }}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      handleDebug();
+                    }}
                     disabled={!code.trim() || loading}
+                    type="button"
                   >
                     <Send size={20} />
                     Send
