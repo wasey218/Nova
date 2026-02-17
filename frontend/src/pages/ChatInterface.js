@@ -57,8 +57,13 @@ const ChatInterface = () => {
   };
 
   const handleDebug = async () => {
-    if (!code.trim()) return;
+    console.log("handleDebug called!", { code, language, loading });
+    if (!code.trim()) {
+      console.log("Code is empty, returning");
+      return;
+    }
 
+    console.log("Proceeding with debug...");
     const userMessage = {
       type: "user",
       code,
