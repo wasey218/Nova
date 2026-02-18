@@ -146,6 +146,9 @@ const ChatInterface = () => {
   return (
     <div className="chat-container" data-testid="chat-interface">
       <div className="chat-background">
+        <div className="chat-glass-shape chat-glass-1"></div>
+        <div className="chat-glass-shape chat-glass-2"></div>
+        <div className="chat-glass-shape chat-glass-3"></div>
         <div className="bg-glow-1"></div>
         <div className="bg-glow-2"></div>
       </div>

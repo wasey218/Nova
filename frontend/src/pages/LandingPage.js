@@ -7,6 +7,13 @@ const LandingPage = () => {
 
   return (
     <div className="landing-container" data-testid="landing-page">
+      <div className="animated-background">
+        <div className="glass-shape glass-shape-1"></div>
+        <div className="glass-shape glass-shape-2"></div>
+        <div className="glass-shape glass-shape-3"></div>
+        <div className="glass-shape glass-shape-4"></div>
+      </div>
+      
       <div className="blue-glow-line"></div>
       <div className="blue-glow-line-2"></div>
       
