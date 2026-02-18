@@ -5,6 +5,16 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  animation: landingFadeIn 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes landingFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* Animated Glass Background */
@@ -150,6 +160,18 @@
   padding: 1.5rem 3rem;
   position: relative;
   z-index: 10;
+  animation: navSlideDown 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.2s backwards;
+}
+
+@keyframes navSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .nav-brand {
@@ -157,6 +179,16 @@
   font-weight: 600;
   color: #ffffff;
   letter-spacing: 0.5px;
+  animation: brandGlow 3s ease-in-out infinite;
+}
+
+@keyframes brandGlow {
+  0%, 100% {
+    text-shadow: 0 0 10px rgba(59, 130, 246, 0.3);
+  }
+  50% {
+    text-shadow: 0 0 20px rgba(59, 130, 246, 0.6), 0 0 30px rgba(59, 130, 246, 0.4);
+  }
 }
 
 .nav-buttons {
@@ -171,8 +203,10 @@
   font-size: 0.9rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   border: none;
+  position: relative;
+  overflow: hidden;
 }
 
 .nav-btn-contact {
@@ -181,9 +215,31 @@
   border: 1px solid rgba(75, 85, 99, 0.3);
 }
 
+.nav-btn-contact::before,
+.nav-btn-try::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(59, 130, 246, 0.2);
+  transform: translate(-50%, -50%);
+  transition: width 0.5s, height 0.5s;
+}
+
+.nav-btn-contact:hover::before,
+.nav-btn-try:hover::before {
+  width: 200px;
+  height: 200px;
+}
+
 .nav-btn-contact:hover {
   background: rgba(45, 45, 45, 0.9);
   border-color: rgba(107, 114, 128, 0.5);
+  transform: translateY(-3px);
+  box-shadow: 0 6px 20px rgba(75, 85, 99, 0.4);
 }
 
 .nav-btn-try {
@@ -194,8 +250,13 @@
 
 .nav-btn-try:hover {
   background: #f3f4f6;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(255, 255, 255, 0.3);
+  transform: translateY(-3px) scale(1.05);
+  box-shadow: 0 8px 25px rgba(255, 255, 255, 0.4);
+}
+
+.nav-btn-contact:active,
+.nav-btn-try:active {
+  transform: translateY(-1px) scale(0.98);
 }
 
 .landing-content {
@@ -219,10 +280,44 @@
   display: flex;
   flex-direction: column;
   letter-spacing: -0.02em;
+  animation: titleReveal 1s cubic-bezier(0.16, 1, 0.3, 1) 0.4s backwards;
+}
+
+@keyframes titleReveal {
+  from {
+    opacity: 0;
+    transform: translateY(50px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .landing-title span {
   display: block;
+  animation: spanFloat 3s ease-in-out infinite;
+}
+
+.landing-title span:nth-child(1) {
+  animation-delay: 0s;
+}
+
+.landing-title span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.landing-title span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes spanFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
 }
 
 .cta-button {
@@ -234,15 +329,51 @@
   font-size: 1rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
   backdrop-filter: blur(10px);
+  position: relative;
+  overflow: hidden;
+  animation: ctaFadeIn 1s cubic-bezier(0.16, 1, 0.3, 1) 0.8s backwards;
+}
+
+@keyframes ctaFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cta-button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(59, 130, 246, 0.3);
+  transform: translate(-50%, -50%);
+  transition: width 0.6s, height 0.6s;
+}
+
+.cta-button:hover::before {
+  width: 400px;
+  height: 400px;
 }
 
 .cta-button:hover {
   background: rgba(45, 45, 45, 0.8);
   border-color: rgba(59, 130, 246, 0.6);
-  box-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
-  transform: translateY(-2px);
+  box-shadow: 0 0 30px rgba(59, 130, 246, 0.4), 0 8px 25px rgba(59, 130, 246, 0.3);
+  transform: translateY(-5px) scale(1.05);
+}
+
+.cta-button:active {
+  transform: translateY(-3px) scale(1.02);
 }
 
 @media (max-width: 768px) {

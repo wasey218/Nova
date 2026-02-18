@@ -365,6 +365,14 @@ const ChatInterface = () => {
                     Send
                   </button>
                 </div>
+                
+                <div className="shortcut-hint">
+                  <span>Tip: Press</span>
+                  <kbd>Ctrl</kbd>
+                  <span>+</span>
+                  <kbd>Enter</kbd>
+                  <span>to send</span>
+                </div>
               </div>
             </>
           )}
